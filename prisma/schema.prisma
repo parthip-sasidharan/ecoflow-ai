@@ -1,0 +1,68 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CITIZEN
+  DRIVER
+  ADMIN
+}
+
+enum ReportStatus {
+  PENDING
+  COLLECTED
+  REJECTED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  role      Role     @default(CITIZEN)
+  ward      Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  wasteReports WasteReport[]
+  complaints   Complaint[]
+}
+
+model WasteReport {
+  id             String       @id @default(uuid())
+  imageUrl       String
+  category       String?
+  confidence     Float?
+  binColor       String?
+  recyclable     Boolean?
+  instructions   String?
+  status         ReportStatus @default(PENDING)
+  aiFeedback     String?
+  
+  userId         String
+  user           User         @relation(fields: [userId], references: [id])
+  
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model Complaint {
+  id          String   @id @default(uuid())
+  description String
+  imageUrl    String?
+  category    String?
+  status      String   @default("OPEN")
+  ward        Int?
+  
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
