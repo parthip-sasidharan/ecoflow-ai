@@ -14,102 +14,135 @@ export default function VoiceAssistant() {
   
   const [transcript, setTranscript] = useState("");
   const [responseMsg, setResponseMsg] = useState("");
-  
-  const recognitionRef = useRef<any>(null);
-  const synthRef = useRef<SpeechSynthesis | null>(null);
-  
   const [lang, setLang] = useState<'ml-IN' | 'en-US'>('ml-IN');
 
+  const synthRef = useRef<SpeechSynthesis | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+
   useEffect(() => {
-    // Re-initialize Web Speech API when language changes
     if (typeof window !== "undefined") {
-      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      if (SpeechRecognition) {
-        const recognition = new SpeechRecognition();
-        recognition.continuous = false;
-        recognition.interimResults = true;
-        recognition.lang = lang; 
-        
-        recognition.onstart = () => setIsListening(true);
-        recognition.onend = () => setIsListening(false);
-        
-        recognition.onresult = (event: any) => {
-          let finalTranscript = "";
-          let interimTranscript = "";
-          for (let i = event.resultIndex; i < event.results.length; ++i) {
-            if (event.results[i].isFinal) {
-              finalTranscript += event.results[i][0].transcript;
-            } else {
-              interimTranscript += event.results[i][0].transcript;
-            }
-          }
-          if (finalTranscript) {
-            setTranscript(finalTranscript);
-            handleSendVoice(finalTranscript);
-          } else {
-            setTranscript(interimTranscript);
-          }
-        };
-        
-        recognition.onerror = (e: any) => {
-          console.error("Speech recognition error:", e.error);
-          setIsListening(false);
-          if (e.error === 'not-allowed') {
-            setResponseMsg("Microphone permission denied. Please allow microphone access in your browser settings.");
-          } else if (e.error === 'no-speech') {
-            setResponseMsg("I couldn't hear anything. Please try again.");
-          } else if (e.error === 'network') {
-            setResponseMsg("Network error. Speech recognition requires an internet connection.");
-          } else {
-            setResponseMsg(`Microphone error: ${e.error}`);
-          }
-        };
-        
-        recognitionRef.current = recognition;
-      }
-      
       synthRef.current = window.speechSynthesis;
     }
-  }, [lang]); // Re-run when lang changes
+  }, []);
 
-  // Return null if not on citizen page
-  if (pathname !== '/citizen') {
-    return null;
-  }
+  // Listen to close event from Chatbot
+  useEffect(() => {
+    const handleCloseVoice = () => {
+      closeAssistant();
+    };
+    window.addEventListener('close-voice-assistant', handleCloseVoice);
+    return () => window.removeEventListener('close-voice-assistant', handleCloseVoice);
+  }, []);
 
-  const toggleListen = () => {
-    if (isListening) {
-      recognitionRef.current?.stop();
-    } else {
-      if (synthRef.current?.speaking) {
-        synthRef.current.cancel(); // Stop speaking if trying to talk
-        setIsSpeaking(false);
+  const startRecording = async () => {
+    if (synthRef.current?.speaking) {
+      synthRef.current.cancel();
+      setIsSpeaking(false);
+    }
+    
+    setTranscript("");
+    setResponseMsg("");
+    setIsProcessing(false);
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      
+      let recorder: MediaRecorder;
+      try {
+        recorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+      } catch (e) {
+        recorder = new MediaRecorder(stream);
       }
-      setTranscript("");
-      setResponseMsg("");
-      recognitionRef.current?.start();
+
+      const chunks: Blob[] = [];
+
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
+          chunks.push(event.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        const audioBlob = new Blob(chunks, { type: 'audio/webm' });
+        await handleSendAudio(audioBlob);
+      };
+
+      recorder.start();
+      mediaRecorderRef.current = recorder;
+      setIsListening(true);
+    } catch (err: any) {
+      console.error("Microphone access error:", err);
+      setResponseMsg("Microphone permission denied or not accessible. Please check your browser settings.");
+      setIsListening(false);
     }
   };
 
-  const handleSendVoice = async (text: string) => {
-    if (!text.trim()) return;
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+      mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+      setIsListening(false);
+    }
+  };
+
+  const toggleListen = () => {
+    if (isListening) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
+  };
+
+  const handleSendAudio = async (audioBlob: Blob) => {
     setIsProcessing(true);
-    
+    setTranscript("Transcribing audio...");
+
     try {
-      const response = await fetch('/api/chat', {
+      // 1. Transcribe audio using backend API (which calls Groq Whisper)
+      const formData = new FormData();
+      formData.append('file', audioBlob, 'recording.webm');
+      formData.append('language', lang);
+
+      const transcribeResponse = await fetch('/api/transcribe', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: [{ role: 'user', content: text }] })
+        body: formData
       });
 
-      const data = await response.json();
-      if (data.reply) {
-        setResponseMsg(data.reply);
-        speakResponse(data.reply);
+      const transcribeData = await transcribeResponse.json();
+      if (transcribeData.error) {
+        throw new Error(transcribeData.error);
+      }
+
+      const text = transcribeData.text;
+      if (!text || !text.trim()) {
+        setTranscript("");
+        setResponseMsg("I couldn't hear anything. Please try speaking again.");
+        setIsProcessing(false);
+        return;
+      }
+
+      setTranscript(`"${text}"`);
+
+      // 2. Fetch Chat RAG response
+      const chatResponse = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          messages: [{ role: 'user', content: text }],
+          language: lang
+        })
+      });
+
+      const chatData = await chatResponse.json();
+      if (chatData.reply) {
+        setResponseMsg(chatData.reply);
+        speakResponse(chatData.reply);
+      } else {
+        setResponseMsg("Sorry, I could not process your request.");
       }
     } catch (error) {
       console.error(error);
-      setResponseMsg("Sorry, I could not process your request.");
+      setResponseMsg("Sorry, I encountered an error processing your voice command.");
     } finally {
       setIsProcessing(false);
     }
@@ -118,7 +151,7 @@ export default function VoiceAssistant() {
   const speakResponse = (text: string) => {
     if (!synthRef.current) return;
     
-    // Clean up citations for TTS (e.g., remove "(Source 1)")
+    // Clean up citations for TTS
     const cleanText = text.replace(/\(Source \d+\)/gi, '');
 
     const utterance = new SpeechSynthesisUtterance(cleanText);
@@ -133,7 +166,7 @@ export default function VoiceAssistant() {
       if (enVoice) utterance.voice = enVoice;
     }
     
-    utterance.rate = 0.9; // Slightly slower for clarity
+    utterance.rate = 0.9;
     
     utterance.onstart = () => setIsSpeaking(true);
     utterance.onend = () => setIsSpeaking(false);
@@ -142,19 +175,29 @@ export default function VoiceAssistant() {
     synthRef.current.speak(utterance);
   };
 
+  const openAssistant = () => {
+    setIsOpen(true);
+    // Auto-close chatbot
+    window.dispatchEvent(new Event('close-chatbot'));
+  };
+
   const closeAssistant = () => {
-    if (recognitionRef.current) recognitionRef.current.stop();
+    stopRecording();
     if (synthRef.current) synthRef.current.cancel();
     setIsOpen(false);
     setIsListening(false);
     setIsSpeaking(false);
   };
 
+  if (pathname !== '/citizen') {
+    return null;
+  }
+
   return (
     <>
       {/* Floating Microphone Button (Placed above Chatbot button) */}
       <button
-        onClick={() => setIsOpen(true)}
+        onClick={openAssistant}
         className={`fixed bottom-[112px] right-6 w-16 h-16 bg-blue-600 rounded-full shadow-2xl flex items-center justify-center text-white hover:bg-blue-700 transition-transform hover:scale-105 active:scale-95 z-40 ${isOpen ? 'hidden' : 'flex'}`}
         title="Voice Assistant"
       >
@@ -184,11 +227,11 @@ export default function VoiceAssistant() {
               <div className="flex items-center gap-2">
                 <button 
                   onClick={() => setLang(lang === 'ml-IN' ? 'en-US' : 'ml-IN')}
-                  className="text-xs font-bold bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-full transition-colors text-blue-300"
+                  className="text-xs font-bold bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-full transition-colors text-blue-300 border border-slate-700/50"
                 >
                   {lang === 'ml-IN' ? 'മലയാളം' : 'English'}
                 </button>
-                <button onClick={closeAssistant} className="text-slate-400 hover:text-white transition-colors bg-slate-800 p-2 rounded-full">
+                <button onClick={closeAssistant} className="text-slate-400 hover:text-white transition-colors bg-slate-800 p-2 rounded-full border border-slate-700/50">
                   <X size={20} />
                 </button>
               </div>
@@ -235,7 +278,7 @@ export default function VoiceAssistant() {
               {/* Transcription & Response */}
               <div className="w-full text-center space-y-4">
                 <AnimatePresence mode="wait">
-                  {transcript && !responseMsg && (
+                  {transcript && (
                     <motion.p
                       key="transcript"
                       initial={{ opacity: 0, y: 10 }}
@@ -243,7 +286,7 @@ export default function VoiceAssistant() {
                       exit={{ opacity: 0, y: -10 }}
                       className="text-lg font-medium text-blue-200"
                     >
-                      "{transcript}"
+                      {transcript}
                     </motion.p>
                   )}
                   {responseMsg && (

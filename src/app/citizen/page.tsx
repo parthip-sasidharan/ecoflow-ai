@@ -1,10 +1,29 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { UploadCloud, CheckCircle2, AlertTriangle, Trash2, Info, Loader2, Clock, CheckCircle, Package, LogOut, User as UserIcon } from "lucide-react";
-import { useRouter } from 'next/navigation';
-import Chatbot from '../../components/Chatbot';
+import { motion } from "framer-motion";
+import {
+  UploadCloud,
+  CheckCircle2,
+  AlertTriangle,
+  Trash2,
+  Info,
+  Loader2,
+  Clock,
+  LogOut,
+  User as UserIcon,
+  Bell,
+  LayoutDashboard,
+  Send,
+  HelpCircle,
+  FileText,
+  Settings,
+  ShieldAlert,
+  Calendar,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import Sidebar from "@/components/shared/Sidebar";
+import StatusBadge from "@/components/shared/StatusBadge";
 
 export default function CitizenDashboard() {
   const router = useRouter();
@@ -15,53 +34,48 @@ export default function CitizenDashboard() {
   const [isPickupRequested, setIsPickupRequested] = useState(false);
   const [myPickups, setMyPickups] = useState<any[]>([]);
   const [currentUser, setCurrentUser] = useState<any>(null);
-  
+
   // Complaint States
   const [complaintText, setComplaintText] = useState("");
   const [isSubmittingComplaint, setIsSubmittingComplaint] = useState(false);
   const [complaintResult, setComplaintResult] = useState<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Load user session and pickups on mount
   useEffect(() => {
-    const sessionStr = localStorage.getItem('ecoflow_session');
+    const sessionStr = localStorage.getItem("ecoflow_session");
     if (sessionStr) {
       const user = JSON.parse(sessionStr);
       setCurrentUser(user);
     } else {
-      // Mock user if they bypassed login for demo purposes
-      setCurrentUser({ name: "Demo Citizen", email: "demo@citizen.com" });
+      setCurrentUser({
+        name: "Demo Citizen",
+        email: "demo@citizen.com",
+        ward: "School Ward",
+        wardId: "4",
+      });
     }
     loadPickups();
-    
-    // Auto-refresh pickups every 3 seconds to see HKS updates
     const interval = setInterval(loadPickups, 3000);
     return () => clearInterval(interval);
   }, []);
 
   const loadPickups = () => {
-    const pickupsStr = localStorage.getItem('ecoflow_pickups');
+    const pickupsStr = localStorage.getItem("ecoflow_pickups");
     if (pickupsStr) {
       const allPickups = JSON.parse(pickupsStr);
-      // Filter by current user's email if available
-      const userStr = localStorage.getItem('ecoflow_session');
+      const userStr = localStorage.getItem("ecoflow_session");
       const user = userStr ? JSON.parse(userStr) : null;
-      
       let filtered = allPickups;
       if (user && user.email) {
         filtered = allPickups.filter((p: any) => p.email === user.email);
       }
-      
-      // Sort newest first
-      setMyPickups(filtered.reverse());
+      setMyPickups(filtered.slice(0, 4));
     }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      processFile(file);
-    }
+    if (file) processFile(file);
   };
 
   const processFile = (file: File) => {
@@ -77,21 +91,15 @@ export default function CitizenDashboard() {
 
   const analyzeWaste = async () => {
     if (!image) return;
-    
     setIsAnalyzing(true);
     setError(null);
-
     try {
-      const response = await fetch('/api/analyze-waste', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageBase64: image })
+      const response = await fetch("/api/analyze-waste", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageBase64: image }),
       });
-
-      if (!response.ok) {
-        throw new Error("Failed to analyze image");
-      }
-
+      if (!response.ok) throw new Error("Failed to analyze image");
       const data = await response.json();
       setResult(data);
     } catch (err: any) {
@@ -106,18 +114,13 @@ export default function CitizenDashboard() {
     setResult(null);
     setError(null);
     setIsPickupRequested(false);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const requestPickup = () => {
     if (!result || isPickupRequested) return;
-
-    // Generate random coordinates near Trivandrum (Base: 8.5260, 76.9420)
-    const lat = 8.5260 + (Math.random() - 0.5) * 0.03;
-    const lng = 76.9420 + (Math.random() - 0.5) * 0.03;
-
+    const lat = 8.526 + (Math.random() - 0.5) * 0.03;
+    const lng = 76.942 + (Math.random() - 0.5) * 0.03;
     const newPickup = {
       id: Date.now().toString(),
       citizenName: currentUser?.name || "Citizen",
@@ -126,43 +129,38 @@ export default function CitizenDashboard() {
       citizenWard: currentUser?.ward || "Unknown",
       category: result.category,
       binColor: result.binColor,
-      status: 'Pending',
+      status: "Pending",
       timestamp: new Date().toISOString(),
-      pos: [lat, lng]
+      pos: [lat, lng],
     };
-
-    const existingStr = localStorage.getItem('ecoflow_pickups');
+    const existingStr = localStorage.getItem("ecoflow_pickups");
     const existing = existingStr ? JSON.parse(existingStr) : [];
-    
-    const updated = [newPickup, ...existing];
-    localStorage.setItem('ecoflow_pickups', JSON.stringify(updated));
-    
+    localStorage.setItem(
+      "ecoflow_pickups",
+      JSON.stringify([newPickup, ...existing])
+    );
     setIsPickupRequested(true);
-    loadPickups(); // Refresh list immediately
+    loadPickups();
   };
 
   const submitComplaint = async () => {
     if (!complaintText.trim()) return;
     setIsSubmittingComplaint(true);
     setComplaintResult(null);
-
     try {
-      const response = await fetch('/api/complaint', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          complaint: complaintText, 
+      const response = await fetch("/api/complaint", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          complaint: complaintText,
           citizenName: currentUser?.name,
           citizenWardId: currentUser?.wardId,
-          citizenWard: currentUser?.ward
-        })
+          citizenWard: currentUser?.ward,
+        }),
       });
       const data = await response.json();
-      
       if (data.result) {
         setComplaintResult(data.result);
-        
-        // Save complaint to localStorage
         const newComplaint = {
           id: Date.now().toString(),
           citizenName: currentUser?.name || "Citizen",
@@ -170,13 +168,15 @@ export default function CitizenDashboard() {
           citizenWard: currentUser?.ward || "Unknown",
           originalText: complaintText,
           ...data.result,
-          timestamp: new Date().toISOString()
+          timestamp: new Date().toISOString(),
         };
-        const existingStr = localStorage.getItem('ecoflow_complaints');
+        const existingStr = localStorage.getItem("ecoflow_complaints");
         const existing = existingStr ? JSON.parse(existingStr) : [];
-        localStorage.setItem('ecoflow_complaints', JSON.stringify([newComplaint, ...existing]));
-        
-        setComplaintText(""); // Clear input
+        localStorage.setItem(
+          "ecoflow_complaints",
+          JSON.stringify([newComplaint, ...existing])
+        );
+        setComplaintText("");
       }
     } catch (error) {
       console.error(error);
@@ -186,314 +186,387 @@ export default function CitizenDashboard() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('ecoflow_session');
-    router.push('/login');
+    localStorage.removeItem("ecoflow_session");
+    router.push("/login");
   };
 
-  return (
-    <div className="min-h-screen bg-eco-bg py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-4xl mx-auto">
-        <div className="flex flex-col md:flex-row justify-between items-center mb-10 gap-4">
-          <div>
-            <h1 className="text-4xl font-extrabold text-eco-dark-green tracking-tight">Citizen Portal</h1>
-            <p className="text-eco-green font-medium mt-1">Smart Waste Management</p>
-          </div>
-          
-          <div className="flex items-center gap-4 bg-white/60 px-4 py-2 rounded-2xl border border-white/50 shadow-sm">
-            <div className="flex items-center gap-2">
-              <div className="bg-emerald-100 p-2 rounded-full">
-                <UserIcon className="text-emerald-600" size={20} />
-              </div>
-              <div>
-                <p className="font-bold text-slate-800 text-sm leading-tight">{currentUser?.name || "Citizen"}</p>
-                <p className="text-[10px] text-slate-500 font-medium">Ward: {currentUser?.ward || "Unassigned"}</p>
-              </div>
-            </div>
-            <div className="w-px h-8 bg-slate-200 mx-2"></div>
-            <button 
-              onClick={handleLogout}
-              className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-2 rounded-xl transition-colors flex items-center gap-1 text-sm font-bold"
-            >
-              <LogOut size={18} /> <span className="hidden sm:inline">Logout</span>
-            </button>
-          </div>
+  // Sidebar items
+  const sidebarItems = [
+    {
+      icon: <LayoutDashboard className="w-5 h-5" />,
+      label: "Dashboard",
+    },
+    {
+      icon: <Calendar className="w-5 h-5" />,
+      label: "My Pickups",
+    },
+    {
+      icon: <UploadCloud className="w-5 h-5" />,
+      label: "AI Upload",
+      active: true,
+    },
+    {
+      icon: <FileText className="w-5 h-5" />,
+      label: "Reports",
+    },
+    {
+      icon: <Settings className="w-5 h-5" />,
+      label: "Settings",
+    },
+    {
+      icon: <HelpCircle className="w-5 h-5" />,
+      label: "Help",
+    },
+  ];
+
+  const sidebarBottom = (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <div className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center border border-white/20">
+          <UserIcon className="text-emerald-300 w-5 h-5" />
         </div>
+        <div className="truncate">
+          <p className="font-bold text-sm truncate">
+            {currentUser?.name || "Demo Citizen"}
+          </p>
+          <p className="text-[10px] text-emerald-200/50 truncate">
+            Ward: {currentUser?.ward || "School Ward"}
+          </p>
+        </div>
+      </div>
+      <button
+        onClick={handleLogout}
+        className="w-full bg-red-500/10 hover:bg-red-500 text-red-200 hover:text-white border border-red-500/25 px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2"
+      >
+        <LogOut size={14} /> Logout
+      </button>
+    </div>
+  );
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          {/* Upload Section */}
-          <motion.div 
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="flex flex-col gap-8"
-          >
-            <div className="glass p-8 rounded-3xl">
-              <h2 className="text-2xl font-bold text-eco-dark-green mb-6">Upload Waste</h2>
-              
-              {!image ? (
-                <div 
-                  className="border-2 border-dashed border-eco-green/40 rounded-2xl p-10 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-eco-green/5 transition-colors h-64"
-                  onClick={() => fileInputRef.current?.click()}
+  return (
+    <div className="min-h-screen bg-[#F6F5EF] flex font-sans text-[#0F172A]">
+      {/* Sidebar */}
+      <Sidebar
+        items={sidebarItems}
+        bottomContent={sidebarBottom}
+        variant="citizen"
+      />
+
+      {/* Main Content Area */}
+      <main className="flex-grow flex flex-col p-8 md:p-10 overflow-y-auto">
+        {/* Top Header Row */}
+        <header className="flex justify-between items-center mb-8">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-800">
+              Upload Waste for Classification
+            </h1>
+          </div>
+          <div className="flex items-center gap-4">
+            <button className="bg-white border border-slate-200 p-2.5 rounded-full text-slate-500 hover:text-[#047857] shadow-sm transition-all hover:scale-105">
+              <Bell className="w-5 h-5" />
+            </button>
+            <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center border border-slate-300 shadow-sm">
+              <UserIcon className="w-5 h-5 text-slate-500" />
+            </div>
+          </div>
+        </header>
+
+        {/* Content Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Upload Panel — Full Width */}
+          <div className="lg:col-span-12 bg-white rounded-3xl p-6 border border-slate-100 shadow-lg flex flex-col">
+            {/* Upload Area */}
+            {!image ? (
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                className="border-2 border-dashed border-[#10B981]/40 hover:border-[#10B981] bg-[#F6F5EF]/30 hover:bg-[#F6F5EF]/60 rounded-2xl py-12 flex flex-col items-center justify-center text-center cursor-pointer transition-all h-48 group"
+              >
+                <div className="bg-[#E6F4EA] border border-[#10B981]/15 p-4 rounded-full group-hover:scale-110 transition-transform mb-3">
+                  <UploadCloud className="text-[#047857] w-8 h-8" />
+                </div>
+                <p className="font-bold text-slate-800 text-sm">
+                  Drag &amp; Drop Waste Image or Click to Browse
+                </p>
+                <p className="text-xs text-slate-400 font-medium mt-1">
+                  Supported: JPEG, PNG
+                </p>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileChange}
+                  accept="image/*"
+                  className="hidden"
+                />
+              </div>
+            ) : (
+              <div className="relative rounded-2xl overflow-hidden h-48 border border-slate-200 shadow-inner flex items-center justify-center bg-slate-900">
+                <img
+                  src={image}
+                  alt="Uploaded waste preview"
+                  className="h-full object-contain"
+                />
+                <button
+                  onClick={clearImage}
+                  className="absolute top-4 right-4 bg-red-500 hover:bg-red-600 text-white p-2.5 rounded-full shadow-lg transition-all active:scale-95"
                 >
-                  <UploadCloud className="text-eco-green mb-4" size={48} />
-                  <p className="text-eco-dark-green font-medium">Click to upload an image</p>
-                  <p className="text-sm text-eco-dark-green/60 mt-2">JPG, PNG up to 5MB</p>
-                  <input 
-                    type="file" 
-                    ref={fileInputRef} 
-                    onChange={handleFileChange} 
-                    accept="image/*" 
-                    className="hidden" 
-                  />
-                </div>
-              ) : (
-                <div className="relative rounded-2xl overflow-hidden h-64 border border-white/40 shadow-sm">
-                  <img src={image} alt="Waste preview" className="w-full h-full object-cover" />
-                  <button 
-                    onClick={clearImage}
-                    className="absolute top-3 right-3 bg-red-500/80 hover:bg-red-500 text-white p-2 rounded-full backdrop-blur-sm transition-colors"
-                  >
-                    <Trash2 size={20} />
-                  </button>
-                </div>
-              )}
+                  <Trash2 size={16} />
+                </button>
+              </div>
+            )}
 
-              <div className="mt-6 flex justify-center">
+            {/* Run Analysis Button */}
+            {image && !result && (
+              <div className="mt-4 flex justify-end">
                 <button
                   onClick={analyzeWaste}
-                  disabled={!image || isAnalyzing}
-                  className="w-full bg-gradient-to-r from-eco-green to-eco-light-green text-white font-bold py-3 px-6 rounded-xl shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+                  disabled={isAnalyzing}
+                  className="bg-[#10B981] hover:bg-emerald-600 text-white font-bold px-6 py-3.5 rounded-xl shadow-lg shadow-emerald-500/10 flex items-center gap-2 transition-all disabled:opacity-50 text-sm"
                 >
                   {isAnalyzing ? (
                     <>
-                      <Loader2 className="animate-spin mr-2" size={20} />
-                      Analyzing with AI...
+                      <Loader2 className="animate-spin w-4 h-4" /> Analyzing
+                      Image...
                     </>
                   ) : (
-                    'Analyze Waste'
+                    "Analyze Waste Product"
                   )}
                 </button>
               </div>
-              
-              {error && (
-                <div className="mt-4 p-4 bg-red-50 text-red-600 rounded-xl flex items-start text-sm">
-                  <AlertTriangle className="mr-2 shrink-0" size={18} />
-                  <p>{error}</p>
-                </div>
-              )}
-            </div>
-
-            {/* My Pickups Section */}
-            <div className="glass p-8 rounded-3xl flex-grow">
-              <h2 className="text-2xl font-bold text-eco-dark-green mb-6">My Recent Pickups</h2>
-              {myPickups.length === 0 ? (
-                <p className="text-slate-500 text-sm text-center italic py-4">No pickups requested yet.</p>
-              ) : (
-                <div className="space-y-3 overflow-y-auto max-h-[300px] custom-scrollbar pr-2">
-                  {myPickups.map((pickup) => (
-                    <div key={pickup.id} className="bg-white/60 p-4 rounded-xl border border-white/40 flex justify-between items-center shadow-sm hover:shadow-md transition-shadow">
-                      <div>
-                        <p className="font-bold text-eco-dark-green text-sm flex items-center gap-1">
-                          <Package size={14} className="text-emerald-500" /> {pickup.category}
-                        </p>
-                        <p className="text-xs text-slate-500 mt-1">{new Date(pickup.timestamp).toLocaleString()}</p>
-                      </div>
-                      <div className="flex flex-col items-end">
-                        {pickup.status === 'Pending' ? (
-                          <span className="flex items-center gap-1 bg-amber-100 text-amber-700 text-xs font-bold px-3 py-1.5 rounded-lg border border-amber-200">
-                            <Clock size={14} /> Pending HKS
-                          </span>
-                        ) : (
-                          <span className="flex items-center gap-1 bg-emerald-100 text-emerald-700 text-xs font-bold px-3 py-1.5 rounded-lg border border-emerald-200">
-                            <CheckCircle size={14} /> Collected
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </motion.div>
-
-          {/* Results Section */}
-          <motion.div 
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="glass p-8 rounded-3xl h-fit sticky top-8"
-          >
-            <h2 className="text-2xl font-bold text-eco-dark-green mb-6">AI Intelligence</h2>
-            
-            {!result && !isAnalyzing && (
-              <div className="h-64 flex flex-col items-center justify-center text-eco-dark-green/40 border border-white/20 rounded-2xl bg-white/20">
-                <Info size={48} className="mb-4 opacity-50" />
-                <p>Upload an image to see the AI analysis</p>
-              </div>
             )}
+          </div>
+
+          {/* Bottom Left: AI Intelligence */}
+          <div className="lg:col-span-7 bg-white rounded-3xl p-6 border border-slate-100 shadow-lg flex flex-col h-[380px] justify-between">
+            <h2 className="text-lg font-bold text-slate-800 border-b border-slate-100 pb-3 mb-4">
+              AI Intelligence
+            </h2>
 
             {isAnalyzing && (
-              <div className="h-64 flex flex-col items-center justify-center">
-                <div className="relative w-24 h-24 mb-4">
-                  <div className="absolute inset-0 border-4 border-eco-green/20 rounded-full"></div>
-                  <div className="absolute inset-0 border-4 border-eco-green rounded-full border-t-transparent animate-spin"></div>
+              <div className="flex-grow flex flex-col items-center justify-center py-10">
+                <div className="relative w-20 h-20 mb-4">
+                  <div className="absolute inset-0 border-4 border-emerald-100 rounded-full" />
+                  <div className="absolute inset-0 border-4 border-[#10B981] rounded-full border-t-transparent animate-spin" />
                 </div>
-                <p className="text-eco-dark-green font-medium animate-pulse">Running Neural Network...</p>
-                <p className="text-xs text-eco-dark-green/60 mt-2">Checking segregation quality</p>
+                <p className="font-bold text-slate-700 animate-pulse text-sm">
+                  Running Neural Network...
+                </p>
+                <p className="text-[11px] text-slate-400 font-semibold mt-1">
+                  Checking segregation quality
+                </p>
               </div>
             )}
 
-            <AnimatePresence>
-              {result && !isAnalyzing && (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className="space-y-4"
-                >
-                  <div className="bg-white/60 p-4 rounded-xl border border-white/40 flex justify-between items-center shadow-sm">
+            {!result && !isAnalyzing && (
+              <div className="flex-grow flex flex-col items-center justify-center py-12 text-slate-400">
+                <Info
+                  size={40}
+                  className="mb-2 opacity-40 text-emerald-600"
+                />
+                <p className="text-sm font-semibold text-slate-500">
+                  No waste uploaded yet
+                </p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Upload a photo to see the classification analysis
+                </p>
+              </div>
+            )}
+
+            {result && !isAnalyzing && (
+              <div className="flex-grow grid grid-cols-12 gap-6 items-center">
+                <div className="col-span-5 h-44 rounded-2xl overflow-hidden border border-slate-100 relative bg-slate-50 flex items-center justify-center">
+                  <img
+                    src={image || ""}
+                    alt="Waste core"
+                    className="h-full object-cover"
+                  />
+                </div>
+                <div className="col-span-7 space-y-4">
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      Classification:
+                    </span>
+                    <strong className="text-base font-extrabold text-[#064E3B]">
+                      {result.category}
+                    </strong>
+                    <span className="ml-2 text-xs font-bold text-[#10B981]">
+                      {result.confidence}% Confidence
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      Type:
+                    </span>
+                    <strong className="text-sm font-bold text-slate-700">
+                      {result.category === "Plastic Waste"
+                        ? "PET Bottle"
+                        : "Standard " + result.category}
+                    </strong>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div
+                      className="w-5 h-5 rounded-full border border-slate-200"
+                      style={{
+                        backgroundColor: result.binColor
+                          ?.toLowerCase()
+                          .includes("blue")
+                          ? "#3B82F6"
+                          : result.binColor?.toLowerCase().includes("green")
+                          ? "#10B981"
+                          : result.binColor?.toLowerCase().includes("red")
+                          ? "#EF4444"
+                          : result.binColor?.toLowerCase().includes("yellow")
+                          ? "#F59E0B"
+                          : "#1E293B",
+                      }}
+                    />
                     <div>
-                      <p className="text-sm text-eco-dark-green/70 font-medium">Category</p>
-                      <p className="text-xl font-bold text-eco-dark-green">{result.category}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm text-eco-dark-green/70 font-medium">Confidence</p>
-                      <p className="text-xl font-bold text-eco-green">{result.confidence}%</p>
-                    </div>
-                  </div>
-
-                  <div className="bg-white/60 p-4 rounded-xl border border-white/40 shadow-sm">
-                    <p className="text-sm text-eco-dark-green/70 font-medium mb-1">Disposal Method</p>
-                    <div className="flex items-center">
-                      <div className={`w-4 h-4 rounded-full mr-2 ${
-                        result.binColor?.toLowerCase().includes('blue') ? 'bg-blue-500' :
-                        result.binColor?.toLowerCase().includes('green') ? 'bg-green-500' :
-                        result.binColor?.toLowerCase().includes('red') ? 'bg-red-500' :
-                        result.binColor?.toLowerCase().includes('yellow') ? 'bg-yellow-500' :
-                        'bg-gray-800'
-                      }`} />
-                      <p className="font-bold text-eco-dark-green">{result.binColor}</p>
-                      {result.recyclable && (
-                        <span className="ml-auto bg-green-100 text-green-700 text-xs px-2 py-1 rounded-full flex items-center font-bold">
-                          <CheckCircle2 size={12} className="mr-1" />
-                          Recyclable
-                        </span>
-                      )}
+                      <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
+                        Recommended Disposal:
+                      </span>
+                      <strong className="text-sm font-extrabold text-slate-800">
+                        {result.binColor}
+                      </strong>
                     </div>
                   </div>
-
                   {result.warning && (
-                    <motion.div 
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      className="bg-orange-50 border border-orange-200 p-4 rounded-xl shadow-sm text-orange-800"
-                    >
-                      <div className="flex items-start">
-                        <AlertTriangle className="mr-2 shrink-0 mt-0.5" size={18} />
-                        <div>
-                          <p className="font-bold text-sm">Segregation Warning</p>
-                          <p className="text-sm mt-1">{result.warning}</p>
-                        </div>
-                      </div>
-                    </motion.div>
+                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs flex gap-2 font-semibold">
+                      <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+                      <p>{result.warning}</p>
+                    </div>
                   )}
-
-                  <div className="bg-white/60 p-4 rounded-xl border border-white/40 shadow-sm">
-                    <p className="text-sm text-eco-dark-green/70 font-medium mb-2">Instructions</p>
-                    <p className="text-sm text-eco-dark-green">{result.instructions}</p>
-                  </div>
-
-                  <button 
+                  <button
                     onClick={requestPickup}
-                    disabled={isPickupRequested || result.category === 'Not Waste'}
-                    className={`w-full mt-4 font-bold py-3 px-6 rounded-xl border shadow-sm transition-all flex items-center justify-center gap-2 ${
-                      isPickupRequested 
-                        ? 'bg-emerald-100 border-emerald-200 text-emerald-700 cursor-not-allowed' 
-                        : 'bg-white hover:bg-gray-50 border-eco-green/30 text-eco-dark-green'
+                    disabled={
+                      isPickupRequested || result.category === "Not Waste"
+                    }
+                    className={`w-full py-3 px-4 rounded-xl text-xs font-bold shadow-md transition-all flex items-center justify-center gap-1.5 ${
+                      isPickupRequested
+                        ? "bg-emerald-100 border border-emerald-200 text-emerald-800 cursor-not-allowed shadow-none"
+                        : "bg-[#064E3B] text-white hover:bg-[#047857]"
                     }`}
                   >
                     {isPickupRequested ? (
                       <>
-                        <CheckCircle2 className="w-5 h-5" />
-                        Pickup Requested Successfully!
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />{" "}
+                        Pickup Requested
                       </>
                     ) : (
-                      'Request Pickup'
+                      "Request Collection"
                     )}
                   </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-          </motion.div>
-        </div>
-      </div>
-
-      {/* Complaint Intelligence Module */}
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mt-8 glass p-8 rounded-3xl border border-rose-100/50 flex flex-col mb-12">
-        <h2 className="text-2xl font-bold text-slate-800 mb-2 flex items-center gap-2">
-          <AlertTriangle className="text-rose-500" /> Report an Issue
-        </h2>
-        <p className="text-slate-600 mb-6 text-sm leading-relaxed">
-          Garbage not collected? Illegal dumping? Describe the issue in your own words (English or Malayalam) and our AI will route it to the right department.
-        </p>
-        
-        <textarea 
-          value={complaintText}
-          onChange={(e) => setComplaintText(e.target.value)}
-          placeholder="E.g., Someone dumped plastic waste near the school in Ward 4..."
-          className="w-full h-32 bg-white/70 border border-slate-200 rounded-2xl p-4 text-slate-700 focus:ring-2 focus:ring-rose-500 outline-none resize-none mb-4"
-        />
-        
-        <button 
-          onClick={submitComplaint}
-          disabled={!complaintText.trim() || isSubmittingComplaint}
-          className="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 px-6 rounded-2xl shadow-lg transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-        >
-          {isSubmittingComplaint ? (
-            <><Loader2 className="animate-spin" size={20} /> AI is analyzing complaint...</>
-          ) : (
-            <><AlertTriangle size={20} /> Submit Complaint</>
-          )}
-        </button>
-
-        {/* Complaint Result Feedback */}
-        <AnimatePresence>
-          {complaintResult && (
-            <motion.div 
-              initial={{ opacity: 0, height: 0 }} 
-              animate={{ opacity: 1, height: 'auto' }} 
-              className="mt-6 bg-rose-50 border border-rose-100 p-4 rounded-2xl overflow-hidden"
-            >
-              <div className="flex items-start gap-3">
-                <CheckCircle2 className="text-emerald-500 shrink-0 mt-0.5" size={20} />
-                <div>
-                  <h4 className="font-bold text-slate-800 text-sm">Complaint Registered Successfully</h4>
-                  <p className="text-xs text-slate-600 mt-1 mb-3">AI Analysis Complete</p>
-                  
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="bg-white p-2 rounded-lg border border-rose-100 shadow-sm">
-                      <span className="text-slate-400 block mb-0.5">Category</span>
-                      <strong className="text-slate-700">{complaintResult.category}</strong>
-                    </div>
-                    <div className="bg-white p-2 rounded-lg border border-rose-100 shadow-sm">
-                      <span className="text-slate-400 block mb-0.5">Priority</span>
-                      <strong className={complaintResult.priority === 'High' ? 'text-rose-600' : 'text-amber-600'}>{complaintResult.priority}</strong>
-                    </div>
-                    <div className="bg-white p-2 rounded-lg border border-rose-100 shadow-sm col-span-2 flex justify-between items-center">
-                      <div>
-                        <span className="text-slate-400 block mb-0.5">Assigned Department</span>
-                        <strong className="text-emerald-700">{complaintResult.department}</strong>
-                      </div>
-                      <span className="bg-emerald-100 text-emerald-800 px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider">Routed</span>
-                    </div>
-                  </div>
                 </div>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.div>
+            )}
+          </div>
 
-      {/* AI Chatbot */}
-      <Chatbot />
+          {/* Bottom Right Stack */}
+          <div className="lg:col-span-5 space-y-6 flex flex-col justify-between h-[380px]">
+            {/* My Recent Pickups */}
+            <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-lg flex-grow overflow-hidden flex flex-col justify-between">
+              <h2 className="text-sm font-bold text-slate-800 border-b border-slate-50 pb-2 mb-3">
+                My Recent Pickups
+              </h2>
+              <div className="space-y-3 flex-grow overflow-y-auto pr-1 custom-scrollbar">
+                {myPickups.length === 0 ? (
+                  <p className="text-slate-400 text-xs italic text-center py-6 font-medium">
+                    No pickup history found.
+                  </p>
+                ) : (
+                  myPickups.map((p, idx) => (
+                    <div
+                      key={p.id || idx}
+                      className="flex justify-between items-center bg-[#F6F5EF]/40 p-2.5 rounded-xl border border-slate-100"
+                    >
+                      <div className="flex items-center gap-2">
+                        <div
+                          className={`w-2.5 h-2.5 rounded-full ${
+                            p.status === "Pending"
+                              ? "bg-amber-400"
+                              : "bg-emerald-400"
+                          }`}
+                        />
+                        <div>
+                          <span className="text-xs text-slate-500 font-medium">
+                            {new Date(p.timestamp).toLocaleDateString()} at{" "}
+                            {new Date(p.timestamp).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}{" "}
+                            -
+                          </span>
+                        </div>
+                      </div>
+                      <StatusBadge
+                        status={
+                          p.status === "Pending" ? "pending" : "completed"
+                        }
+                        label={
+                          p.status === "Pending"
+                            ? `${p.category} (Pending)`
+                            : `${p.category} (Collected)`
+                        }
+                        className="text-[9px]"
+                      />
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* Report an Issue */}
+            <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-lg flex flex-col justify-between h-44">
+              <h2 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-1.5">
+                <ShieldAlert className="w-4 h-4 text-rose-500" /> Report an
+                Issue
+              </h2>
+              {isSubmittingComplaint ? (
+                <div className="flex-grow flex items-center justify-center">
+                  <Loader2 className="animate-spin text-[#10B981] w-5 h-5" />
+                  <span className="text-xs font-bold text-slate-500 ml-2">
+                    Submitting to Panchayat...
+                  </span>
+                </div>
+              ) : complaintResult ? (
+                <div className="flex-grow bg-emerald-50 border border-emerald-100 p-2.5 rounded-xl text-emerald-800 text-[11px] flex flex-col justify-between">
+                  <div className="flex justify-between">
+                    <span>
+                      <strong>Department:</strong>{" "}
+                      {complaintResult.department}
+                    </span>
+                    <span className="font-bold text-rose-600">
+                      Priority: {complaintResult.priority}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setComplaintResult(null)}
+                    className="text-emerald-700 font-extrabold hover:underline text-right mt-1"
+                  >
+                    Report another issue
+                  </button>
+                </div>
+              ) : (
+                <div className="flex-grow flex items-center gap-2 border border-slate-100 bg-[#F6F5EF]/60 p-2.5 rounded-2xl">
+                  <input
+                    type="text"
+                    value={complaintText}
+                    onChange={(e) => setComplaintText(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && submitComplaint()}
+                    placeholder="Type your issue or attach photo..."
+                    className="flex-grow bg-transparent border-none outline-none text-xs font-medium text-slate-700 placeholder:text-slate-400"
+                  />
+                  <button
+                    onClick={submitComplaint}
+                    disabled={!complaintText.trim()}
+                    className="bg-[#10B981] text-white p-2 rounded-xl hover:bg-emerald-600 transition-colors disabled:opacity-40"
+                  >
+                    <Send size={14} />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </main>
     </div>
   );
 }

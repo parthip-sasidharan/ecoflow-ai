@@ -41,3 +41,8 @@ yarn-error.log*
 next-env.d.ts
 
 /src/generated/prisma
+
+# python backend
+backend/venv/
+__pycache__/
+*.pyc

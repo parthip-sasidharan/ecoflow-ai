@@ -1,52 +1,86 @@
 @import "tailwindcss";
 
 :root {
-  --background: #F5FFF7;
-  --foreground: #1B5E20;
-  --primary: #2E7D32;
-  --primary-foreground: #FFFFFF;
-  --secondary: #66BB6A;
-  --secondary-foreground: #FFFFFF;
-  --accent: #42A5F5;
-  --accent-foreground: #FFFFFF;
-  --muted: #E8F5E9;
-  --muted-foreground: #4CAF50;
-  --card: rgba(255, 255, 255, 0.7);
-  --card-foreground: #1B5E20;
-  --border: #C8E6C9;
+  /* Base & Backgrounds */
+  --color-cream: #F6F5EF;
+  --color-off-white-warm: #EAE8E2;
+  --color-deep-forest: #064E3B;
+  --color-admin-dark-bg: #0D1C16;
+  --color-admin-card-bg: #152A20;
+
+  /* Brand Greens */
+  --color-emerald-primary: #10B981;
+  --color-forest-green: #047857;
+  --color-deep-emerald: #064E3B;
+  --color-muted-mint: #A7F3D0;
+  --color-soft-green: #E6F4EA;
+  --color-teal-accent: #0D9488;
+
+  /* Text */
+  --color-text-primary: #0F172A;
+  --color-text-secondary: #334155;
+  --color-text-muted: #64748B;
+  --color-text-light: #94A3B8;
+
+  /* Status */
+  --color-success: #10B981;
+  --color-warning: #F59E0B;
+  --color-error: #EF4444;
+  --color-info: #3B82F6;
+
+  /* Chart */
+  --color-chart-collected: #10B981;
+  --color-chart-predicted: #F59E0B;
+  --color-chart-organic: #10B981;
+  --color-chart-recyclable: #3B82F6;
+  --color-chart-hazardous: #F59E0B;
+  --color-chart-residual: #94A3B8;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-border: var(--border);
+  --color-background: var(--color-cream);
+  --color-foreground: var(--color-text-primary);
 
-  /* Custom colors */
-  --color-eco-green: #2E7D32;
-  --color-eco-light-green: #66BB6A;
-  --color-eco-dark-green: #1B5E20;
-  --color-eco-sky: #42A5F5;
+  /* Design system brand colors */
+  --color-cream: var(--color-cream);
+  --color-off-white-warm: var(--color-off-white-warm);
+  --color-deep-forest: var(--color-deep-forest);
+  --color-admin-dark: var(--color-admin-dark-bg);
+  --color-admin-card: var(--color-admin-card-bg);
+  --color-emerald-brand: var(--color-emerald-primary);
+  --color-forest: var(--color-forest-green);
+  --color-mint: var(--color-muted-mint);
+  --color-soft-green: var(--color-soft-green);
+  --color-teal: var(--color-teal-accent);
+
+  /* Semantic text */
+  --color-text-primary: var(--color-text-primary);
+  --color-text-secondary: var(--color-text-secondary);
+  --color-text-muted: var(--color-text-muted);
+  --color-text-light: var(--color-text-light);
+
+  /* Legacy aliases for existing code */
+  --color-eco-green: #10B981;
+  --color-eco-light-green: #A7F3D0;
+  --color-eco-dark-green: #064E3B;
+  --color-eco-sky: #3B82F6;
   --color-eco-brown: #8D6E63;
-  --color-eco-bg: #F5FFF7;
+  --color-eco-bg: #F6F5EF;
+
+  /* Font family */
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
 }
 
 body {
-  background-color: var(--background);
-  color: var(--foreground);
+  background-color: var(--color-cream);
+  color: var(--color-text-primary);
   font-family: var(--font-sans), sans-serif;
 }
 
-/* Glassmorphism utilities */
+/* ═══════════════════════════════════════════════════
+   Glassmorphism Utilities
+   ═══════════════════════════════════════════════════ */
+
 @utility glass {
   background: rgba(255, 255, 255, 0.7);
   backdrop-filter: blur(16px);
@@ -56,9 +90,79 @@ body {
 }
 
 @utility glass-dark {
-  background: rgba(27, 94, 32, 0.8);
+  background: rgba(6, 78, 59, 0.8);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.15);
   box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+}
+
+@utility glass-warm {
+  background: linear-gradient(
+    180deg,
+    rgba(6, 78, 59, 0.88) 0%,
+    rgba(6, 78, 59, 0.72) 100%
+  );
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+}
+
+/* ═══════════════════════════════════════════════════
+   Hero Gradient Utility
+   ═══════════════════════════════════════════════════ */
+
+@utility hero-gradient {
+  background:
+    radial-gradient(ellipse at 70% 40%, rgba(13, 148, 136, 0.35) 0%, transparent 55%),
+    radial-gradient(ellipse at 30% 80%, rgba(16, 185, 129, 0.15) 0%, transparent 50%),
+    linear-gradient(135deg, #064E3B 0%, #0D3B2E 35%, #0A4D3A 55%, #042F24 100%);
+}
+
+/* ═══════════════════════════════════════════════════
+   CTA Button Gradient
+   ═══════════════════════════════════════════════════ */
+
+@utility btn-gradient {
+  background: linear-gradient(135deg, #10B981 0%, #047857 100%);
+}
+
+/* ═══════════════════════════════════════════════════
+   Custom Scrollbar
+   ═══════════════════════════════════════════════════ */
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+
+/* ═══════════════════════════════════════════════════
+   Sparkline Mini Chart Background
+   ═══════════════════════════════════════════════════ */
+
+@utility sparkline-up {
+  background-image: url("data:image/svg+xml,%3Csvg width='120' height='40' viewBox='0 0 120 40' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 35 Q20 30 30 25 Q40 20 50 22 Q60 24 70 18 Q80 12 90 15 Q100 18 110 8 L120 5' stroke='%2310B981' stroke-width='2' fill='none' opacity='0.4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: bottom right;
+  background-size: 80% 60%;
+}
+
+@utility sparkline-down {
+  background-image: url("data:image/svg+xml,%3Csvg width='120' height='40' viewBox='0 0 120 40' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 10 Q20 12 30 15 Q40 18 50 20 Q60 22 70 28 Q80 32 90 30 Q100 28 110 35 L120 38' stroke='%23EF4444' stroke-width='2' fill='none' opacity='0.4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: bottom right;
+  background-size: 80% 60%;
 }
