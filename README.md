@@ -1,36 +1,80 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🌱 EcoFlow AI
 
-## Getting Started
+> AI-powered smart assistant for sustainable energy monitoring and management.
 
-First, run the development server:
+---
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## 📖 Overview
+
+EcoFlow AI is an intelligent web application developed as the capstone project of the **5-Day Industry-Oriented Advanced AI Program** conducted by **Techy Spot** in collaboration with **Sree Narayana Gurukulam College of Engineering (SNGCE)**.
+
+The application leverages Artificial Intelligence to provide intelligent assistance through an interactive web interface.
+
+---
+
+## ✨ Features
+
+- 🤖 AI-powered assistance
+- 📊 Smart dashboard
+- ⚡ Fast and responsive interface
+- 🔒 Secure authentication
+- 📁 Database integration
+- 🌐 Modern web application
+
+---
+
+## 🛠️ Tech Stack
+
+- React.js
+- Node.js / FastAPI
+- Prisma ORM
+- JavaScript / TypeScript
+- AI APIs
+- Git & GitHub
+
+---
+
+## 📂 Project Structure
+
+```text
+api/
+backend/
+prisma/
+public/
+src/
+README.md
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 🚀 Installation
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+git clone https://github.com/parthip-sasidharan/ecoflow-ai.git
+cd ecoflow-ai
+npm install
+npm run dev
+```
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## 👨‍💻 Team
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Parthip Sasidharan (Team Leader)
+- Saroj S
+- Lekshmi B
+- Anu Varghese
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## 🏆 Achievement
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+🥇 **First Prize Winner**
+5-Day Industry-Oriented Advanced AI Program
+Techy Spot × SNGCE
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+## 📜 License
+
+This project was developed for educational purposes.
